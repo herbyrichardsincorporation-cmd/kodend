@@ -1,5 +1,9 @@
 # Journal de bord
 
+## 0.2.1 (27 décembre 2026)
+
+- Licence MIT pour l'outil, le site de départ et les compétences `/kodend` et `/misyon`. Le nom, le logo et le manifeste restent à leur auteur.
+
 ## 0.2.0 (27 décembre 2026)
 
 - 63 compétences d'autres auteurs, rangées par auteur avec leur licence, dans `vendor/`.

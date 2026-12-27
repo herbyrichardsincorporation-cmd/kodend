@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # KODEND: a software factory for Claude Code. Run "kodend" alone for the list of commands.
 set -euo pipefail
-VERSION="0.2.0"
+VERSION="0.2.1"
 K="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 BOX="${KODEND_BOX:-$HOME/coffre}"      # private: skills, rules, project list, locked keys
 BRAIN="${KODEND_BRAIN:-$HOME/brain}"   # private and optional: notes on every project

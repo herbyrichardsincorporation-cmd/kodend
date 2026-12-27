@@ -80,4 +80,10 @@ KODEND est jeune et s'améliore projet après projet : voir [le journal de bord]
 
 ## Droits
 
-© 2026 Herby Xavier. Aucune licence n'est encore choisie : pour l'instant, tous droits réservés sur le travail de KODEND. Le dossier `vendor/` appartient à ses auteurs, sous [leurs licences](vendor/README.md). La police Commissioner garde [sa licence](template/public/fonts/OFL.txt).
+© 2026 Herby Xavier. L'outil, le site de départ et les compétences `/kodend` et `/misyon` sont sous [licence MIT](LICENSE) : utilise-les, change-les, vends ce que tu en fais. Garde seulement la mention de l'auteur dans les copies.
+
+Ce que cette licence ne couvre pas :
+
+- le nom KODEND, le logo (`brand/`) et le [manifeste](MANIFESTO.md), qui restent à leur auteur ;
+- le dossier `vendor/`, qui appartient à ses auteurs, sous [leurs licences](vendor/README.md) ;
+- les polices du site de départ, sous [licence SIL Open Font](template/public/fonts/OFL.txt).
