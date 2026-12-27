@@ -1,0 +1,213 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* The site is light only: `dark:` styles never follow the phone's setting. */
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Commissioner (SIL Open Font License), cut into two light files: one for text,
+ * and one for titles with its strokes flared and swollen as far as they go.
+ */
+@font-face {
+  font-family: "Commissioner";
+  src: url("/fonts/commissioner-text.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Commissioner Cut";
+  src: url("/fonts/commissioner-display.woff2") format("woff2");
+  font-weight: 900;
+  font-display: swap;
+}
+/* Stand-ins with the same measures, so that nothing moves when the real letters arrive. */
+@font-face {
+  font-family: "Commissioner Stand-in";
+  src: local("Arial"), local("Liberation Sans"), local("Roboto");
+  font-weight: 400 700;
+  ascent-override: 101.7%;
+  descent-override: 20.6%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Commissioner Cut Stand-in";
+  src: local("Arial Black"), local("Arial Bold"), local("Liberation Sans Bold"), local("Roboto Black");
+  font-weight: 900;
+  ascent-override: 101.7%;
+  descent-override: 20.6%;
+  line-gap-override: 0%;
+}
+
+@theme inline {
+  --font-sans: "Commissioner", "Commissioner Stand-in", system-ui, sans-serif;
+  --font-heading: "Commissioner Cut", "Commissioner Cut Stand-in", system-ui, sans-serif;
+
+  /* The five colours of the project: change them here, nowhere else. */
+  --color-brand: var(--brand);
+  --color-ink: var(--ink);
+  --color-signal: var(--signal);
+  --color-spark: var(--spark);
+  --color-mist: var(--mist);
+
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  /* The fill that glides under the pointer in a list (fluid hover). */
+  --color-hover: var(--hover);
+  --color-active: var(--active);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+:root {
+  --brand: #1d4636; /* white on it at 10:1 */
+  --ink: #13211b; /* text, and the footer */
+  --signal: #b3261e; /* badges: white on it at 6.5:1 */
+  --spark: #f2c14e; /* ink on it at 10:1 */
+  --mist: #ebf2ee;
+
+  --background: #ffffff;
+  --foreground: var(--ink);
+  --card: #ffffff;
+  --card-foreground: var(--ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--ink);
+  --primary: var(--brand);
+  --primary-foreground: #ffffff;
+  --secondary: var(--mist);
+  --secondary-foreground: var(--ink);
+  --muted: #f3f7f5;
+  --muted-foreground: #4a5c53;
+  --accent: var(--mist);
+  --accent-foreground: var(--ink);
+  --destructive: #b80f1a;
+  --border: #d3dfd8;
+  --input: #7f9389;
+  --ring: #1d4636;
+  --hover: rgb(29 70 54 / 0.08);
+  --active: rgb(29 70 54 / 0.14);
+  --radius: 0.625rem;
+
+  color-scheme: light;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+  }
+  html {
+    @apply font-sans;
+    scroll-padding-top: 6rem;
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-size: 1.0625rem;
+    line-height: 1.6;
+  }
+  ::selection {
+    background: var(--spark);
+    color: var(--ink);
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  /* One ring everywhere: it takes the colour of the text, so it shows on every sheet. */
+  :where(a, button, summary, [tabindex]):focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+  }
+}
+
+/* Titles, cut from the sheet. */
+@utility cut {
+  font-family: var(--font-heading);
+  font-weight: 900;
+  letter-spacing: -0.018em;
+  line-height: 1;
+}
+@utility cut-1 {
+  font-size: clamp(2.6rem, 1.55rem + 5.6vw, 6rem);
+  line-height: 0.94;
+}
+@utility cut-2 {
+  font-size: clamp(2.15rem, 1.5rem + 2.9vw, 3.75rem);
+}
+@utility cut-3 {
+  font-size: clamp(1.45rem, 1.25rem + 0.8vw, 1.9rem);
+  line-height: 1.08;
+}
+
+@utility wrap {
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding-inline: clamp(1.25rem, 4vw, 3rem);
+}
+/* The room above and below a region. */
+@utility region {
+  padding-block: clamp(4rem, 2.5rem + 6vw, 7.5rem);
+}
+
+/* ---------------------------------------------------------------- the person's own settings */
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="sheet-content"] {
+    translate: none !important;
+  }
+  [data-slot="alert-dialog-content"] {
+    --tw-enter-scale: 1 !important;
+    --tw-exit-scale: 1 !important;
+  }
+}
+/* High-contrast themes remove our colours: what is chosen and what is on must still show. */
+@media (forced-colors: active) {
+  .tab-plate,
+  [data-slot="switch"][data-checked] {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  [role="tab"][data-active],
+  nav a[aria-current="page"] {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+  }
+  [data-slot="switch"] {
+    border-color: ButtonText;
+  }
+  [data-slot="switch-thumb"] {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+  [data-slot="switch"][data-checked] [data-slot="switch-thumb"] {
+    background: HighlightText;
+  }
+}

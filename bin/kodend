@@ -1,0 +1,238 @@
+#!/usr/bin/env bash
+# KODEND: a software factory for Claude Code. Run "kodend" alone for the list of commands.
+set -euo pipefail
+VERSION="0.1.0"
+K="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+BOX="${KODEND_BOX:-$HOME/coffre}"      # private: skills, rules, project list, locked keys
+BRAIN="${KODEND_BRAIN:-$HOME/brain}"   # private and optional: notes on every project
+WORK="${KODEND_WORK:-$HOME/travail}"   # the folder Claude is opened in; its memory is saved too
+say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+die() { printf '%s\n' "$*" >&2; exit 1; }
+SECRET='sk_live_[A-Za-z0-9]{10}|sk-ant-[A-Za-z0-9]{10}|gh[pous]_[A-Za-z0-9]{30}|github_pat_[A-Za-z0-9_]{30}|tvly-[A-Za-z0-9-]{16}|AKIA[A-Z0-9]{16}|GOCSPX-[A-Za-z0-9_-]{20}|BEGIN [A-Z ]*PRIVATE KEY'
+
+projects() { [ ! -f "$BOX/projects.txt" ] || grep -v '^#' "$BOX/projects.txt" | grep . || true; }
+memory_dir() { echo "$HOME/.claude/projects/$(echo "$WORK" | tr '/' '-')/memory"; }
+login() {
+  command -v gh >/dev/null || die "Il manque l'outil GitHub (gh) : relance l'installation."
+  gh auth status -h github.com >/dev/null 2>&1 || gh auth login -h github.com -p https -w
+  gh auth setup-git
+}
+me() { gh api user -q .login; }
+is_private() { [ "$(gh repo view "$(git -C "$1" remote get-url origin)" --json visibility -q .visibility 2>/dev/null)" = PRIVATE ]; }
+
+cmd_new() {
+  local name="${1:-}"; [ -n "$name" ] || die 'Usage : kodend new "Nom du projet"'
+  local slug; slug="$(printf '%s' "$name" | iconv -t ASCII//TRANSLIT 2>/dev/null | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g')"
+  [ -n "$slug" ] || die "Ce nom ne contient aucune lettre utilisable."
+  local to="$HOME/$slug"; [ ! -e "$to" ] || die "Le dossier $to existe déjà."
+  cp -a "$K/template" "$to"; cd "$to"
+  NAME="$name" SLUG="$slug" node -e '
+    const fs=require("fs"),{NAME,SLUG}=process.env
+    const all=(f,a,b)=>fs.writeFileSync(f,fs.readFileSync(f,"utf8").split(a).join(b))
+    all("src/content/site.ts",JSON.stringify("Mon projet"),JSON.stringify(NAME))
+    for(const f of ["src/content/site.ts","package.json","package-lock.json","cloudflare.config.ts"]) all(f,"mon-projet",SLUG)
+    for(const f of ["AGENTS.md","PRODUCT.md","README.md"]) all(f,"Mon projet",NAME)'
+  printf 'EDGE_SECRET=%s\n' "$(openssl rand -hex 24)" > .dev.vars; chmod 600 .dev.vars
+  git init -q -b main
+  if [ -z "${KODEND_ONLY_FILES:-}" ]; then
+    say "Installation des outils du projet (une minute environ)"
+    npm install --no-audit --no-fund --loglevel=error
+  fi
+  say "Prêt : $to"
+  echo "Ouvre Claude et dis : /kodend $name"
+}
+
+# Remember a project, so that it comes back on the next machine.
+cmd_add() {
+  local dir; dir="$(cd "${1:-.}" 2>/dev/null && pwd)" || die "Ce dossier n'existe pas."
+  case "$dir" in "$HOME"/*) ;; *) die "Le projet doit être dans ton dossier personnel." ;; esac
+  local url; url="$(git -C "$dir" remote get-url origin 2>/dev/null)" || die "Ce projet n'est pas encore sur GitHub."
+  local repo; repo="$(sed -E 's#^.*github\.com[:/]##; s#\.git$##' <<<"$url")"
+  mkdir -p "$BOX"; touch "$BOX/projects.txt"
+  projects | awk '{print $2}' | grep -qxF "${dir#"$HOME"/}" && { echo "✓ déjà dans la liste"; return; }
+  echo "$repo ${dir#"$HOME"/}" >> "$BOX/projects.txt"
+  echo "✓ $repo ajouté. Lance « kodend save » pour le retenir."
+}
+
+cmd_save() {
+  say "Sauvegarde"
+  if [ ! -d "$BOX/.git" ]; then
+    login
+    gh repo view "$(me)/coffre" >/dev/null 2>&1 && die "Tu as déjà un coffre sur GitHub : lance d'abord « kodend restore »."
+    mkdir -p "$BOX"; git -C "$BOX" init -q -b main
+    printf '.DS_Store\nnode_modules/\n.env\n.env.*\n.dev.vars\n.runtime/\n' > "$BOX/.gitignore"
+  fi
+  # Real copies of the skills. "synced" comes back by itself with the Claude account, KODEND's own with KODEND.
+  local tmp; tmp="$(mktemp -d)"
+  for d in "$HOME/.agents/skills" "$HOME/.claude/skills"; do
+    [ -d "$d" ] || continue
+    for s in "$d"/*/; do
+      s="${s%/}"; local n; n="$(basename "$s")"
+      [ "$n" != synced ] && [ ! -d "$K/skills/$n" ] && [ -f "$s/SKILL.md" ] && [ ! -e "$tmp/$n" ] || continue
+      cp -aL "$s" "$tmp/$n"
+    done
+  done
+  if [ -n "$(ls -A "$tmp")" ]; then
+    find "$tmp" \( -name node_modules -o -name .git -o -name .runtime -o -name __pycache__ \) -prune -exec rm -rf {} +
+    rm -rf "$BOX/skills"; mv "$tmp" "$BOX/skills"; chmod 755 "$BOX/skills"
+  else echo "Aucune compétence trouvée : l'ancienne copie reste."; fi
+  mkdir -p "$BOX/claude"
+  for d in agents rules; do
+    [ -d "$HOME/.claude/$d" ] || continue
+    rm -rf "$BOX/claude/$d"; cp -aL "$HOME/.claude/$d" "$BOX/claude/$d"
+  done
+  if [ -f "$HOME/.claude/settings.json" ]; then sed "s#$HOME/#__HOME__/#g" "$HOME/.claude/settings.json" > "$BOX/claude/settings.json"; fi
+  if [ -f "$HOME/.claude/CLAUDE.md" ]; then sed "s#$HOME/#__HOME__/#g" "$HOME/.claude/CLAUDE.md" > "$BOX/claude/AGENTS.md"; fi
+  if [ -d "$(memory_dir)" ]; then
+    local keep="$BOX"; [ ! -d "$BRAIN" ] || keep="$BRAIN/.agents"
+    mkdir -p "$keep"; rm -rf "$keep/memory"; cp -a "$(memory_dir)" "$keep/memory"
+  fi
+  local where=("$BOX"); [ ! -d "$BRAIN" ] || where+=("$BRAIN")
+  local found; found="$(grep -rlE "$SECRET" "${where[@]}" --exclude-dir=.git --exclude-dir=node_modules 2>/dev/null || true)"
+  [ -z "$found" ] || die "Arrêt : une clé secrète semble être dans ces fichiers, rien n'est envoyé :
+$found"
+  local lost=0 r
+  for r in "${where[@]}"; do
+    [ -d "$r/.git" ] || continue
+    git -C "$r" add -A
+    git -C "$r" diff --cached --quiet || git -C "$r" commit -qm "save: $(date +%F)"
+    if ! git -C "$r" remote get-url origin >/dev/null 2>&1; then
+      login; gh repo create "$(basename "$r")" --private --source "$r" --remote origin >/dev/null
+    fi
+    if ! is_private "$r"; then echo "✗ $(basename "$r") : pas envoyé, je ne peux pas confirmer que ce dépôt est privé"; lost=1; continue; fi
+    if git -C "$r" push -q -u origin HEAD; then echo "✓ $(basename "$r") : envoyé sur GitHub, en privé"; else lost=1; fi
+  done
+  cmd_doctor || lost=1
+  [ "$lost" = 0 ] && say "Tout est à l'abri." || say "Certaines choses n'existent que sur cette machine : voir les ✗."
+}
+
+# Puts everything back on a new machine. Nothing already there is replaced.
+cmd_restore() {
+  if [ -z "${KODEND_ONLY_FILES:-}" ]; then
+    login; local who; who="$(me)"
+    [ -d "$BOX" ] || gh repo clone "$who/coffre" "$BOX" -- -q || die "Pas de coffre sur ton GitHub : rien à remettre. « kodend save » en crée un."
+    [ -d "$BRAIN" ] || gh repo clone "$who/brain" "$BRAIN" -- -q 2>/dev/null || true
+  fi
+  [ -d "$BOX" ] || die "Aucun coffre dans $BOX."
+  say "Compétences et règles"
+  local s name n=0 d
+  mkdir -p "$HOME/.agents/skills" "$HOME/.claude/skills"
+  for s in "$BOX"/skills/*/; do
+    [ -d "$s" ] || continue
+    name="$(basename "$s")"
+    [ -e "$HOME/.agents/skills/$name" ] || { cp -a "${s%/}" "$HOME/.agents/skills/$name"; n=$((n + 1)); }
+    [ -e "$HOME/.claude/skills/$name" ] || ln -s "$HOME/.agents/skills/$name" "$HOME/.claude/skills/$name"
+  done
+  echo "✓ $n compétences remises"
+  for d in agents rules; do
+    [ -d "$BOX/claude/$d" ] || continue
+    mkdir -p "$HOME/.claude/$d"; cp -an "$BOX/claude/$d/." "$HOME/.claude/$d/" 2>/dev/null || true
+  done
+  [ -e "$HOME/.agents/AGENTS.md" ] || [ ! -f "$BOX/claude/AGENTS.md" ] || sed "s#__HOME__/#$HOME/#g" "$BOX/claude/AGENTS.md" > "$HOME/.agents/AGENTS.md"
+  [ -e "$HOME/.claude/CLAUDE.md" ] || [ ! -f "$HOME/.agents/AGENTS.md" ] || ln -s "$HOME/.agents/AGENTS.md" "$HOME/.claude/CLAUDE.md"
+  [ -e "$HOME/.claude/settings.json" ] || [ ! -f "$BOX/claude/settings.json" ] || sed "s#__HOME__/#$HOME/#g" "$BOX/claude/settings.json" > "$HOME/.claude/settings.json"
+  if [ -d "$BRAIN/.agents/skills" ]; then
+    mkdir -p "$WORK/.claude"; [ -e "$WORK/.claude/skills" ] || ln -s "$BRAIN/.agents/skills" "$WORK/.claude/skills"
+  fi
+  for d in "$BRAIN/.agents/memory" "$BOX/memory"; do
+    [ -d "$d" ] || continue
+    mkdir -p "$(memory_dir)"; cp -an "$d/." "$(memory_dir)/" 2>/dev/null || true
+  done
+  echo "✓ règles, réglages et mémoire"
+  if [ -z "${KODEND_ONLY_FILES:-}" ]; then
+    cmd_projects
+    # Your own extras (plugins, tools): an optional script in your private box.
+    [ ! -f "$BOX/extras.sh" ] || { say "Tes extensions"; bash "$BOX/extras.sh" || echo "✗ certaines extensions manquent : relance « kodend restore »"; }
+  fi
+  say "Terminé"
+  if [ -f "$BOX/vault/keys.enc" ]; then echo "Il reste : kodend vault open (remettre les clés, avec ton mot de passe), puis claude."; else echo "Il reste : claude, pour te connecter."; fi
+}
+
+# The project keys (.env files), locked with a password only the owner knows.
+cmd_vault() {
+  local box="$BOX/vault/keys.enc" list
+  case "${1:-}" in
+    save)
+      list="$(cd "$HOME" && projects | while read -r _ dir; do for f in .env.local .env.production.local .dev.vars; do [ -f "$dir/$f" ] && echo "$dir/$f"; done; done; true)"
+      [ -n "$list" ] || die "Aucune clé trouvée. Un projet s'ajoute avec « kodend add »."
+      mkdir -p "$BOX/vault"
+      echo "Choisis un mot de passe long. Écris-le sur papier : sans lui, personne ne peut rouvrir le coffre."
+      tar -C "$HOME" -czf - $list | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -out "$box.new"
+      mv "$box.new" "$box"; chmod 600 "$box"
+      say "Clés enfermées ($(echo "$list" | wc -l) fichiers). Lance « kodend save » pour les envoyer." ;;
+    open)
+      [ -f "$box" ] || die "Aucune clé n'a été enfermée."
+      t="$(mktemp)"; trap 'rm -f "$t"' EXIT
+      openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in "$box" -out "$t" && tar -tzf "$t" >/dev/null || die "Mauvais mot de passe."
+      # A key already on this machine is newer than the one in the vault: it stays.
+      tar -C "$HOME" --skip-old-files -xzf "$t"; say "Clés remises à leur place." ;;
+    *) die "Usage : kodend vault save | open" ;;
+  esac
+}
+
+unsent() { [ -n "$(git -C "$1" status --porcelain)" ] || [ -n "$(git -C "$1" log --oneline HEAD --not --remotes 2>/dev/null)" ]; }
+
+cmd_doctor() {
+  local bad=0 repo dir
+  say "État"
+  while read -r repo dir; do
+    if [ ! -d "$HOME/$dir/.git" ]; then echo "✗ $dir : absent (kodend projects)"; bad=1; continue; fi
+    git -C "$HOME/$dir" fetch -q origin 2>/dev/null || true
+    if unsent "$HOME/$dir"; then echo "✗ $dir : du travail n'est pas sur GitHub"; bad=1
+    else echo "✓ $dir : à jour sur GitHub"; fi
+  done < <(projects)
+  if [ ! -d "$BOX/.git" ]; then echo "✗ coffre : pas encore fait (kodend save)"; bad=1
+  elif unsent "$BOX"; then echo "✗ coffre : pas à jour sur GitHub (kodend save)"; bad=1
+  else echo "✓ coffre : à jour sur GitHub"; fi
+  if [ -f "$BOX/vault/keys.enc" ]; then echo "✓ clés enfermées"; else echo "✗ clés : pas encore enfermées (kodend vault save)"; bad=1; fi
+  if [ -d "$K/.git" ] && unsent "$K"; then echo "✗ kodend : modifié ici, pas publié"; bad=1; fi
+  return $bad
+}
+
+cmd_projects() {
+  say "Projets"
+  local repo dir who=""
+  while read -r repo dir; do
+    [ -d "$HOME/$dir" ] && { echo "✓ $dir déjà là"; continue; }
+    case "$repo" in */*) ;; *) who="${who:-$(me)}"; repo="$who/$repo" ;; esac
+    gh repo clone "$repo" "$HOME/$dir" -- -q </dev/null && echo "✓ $dir" || echo "✗ $dir : téléchargement impossible"
+  done < <(projects)
+}
+
+cmd_update() {
+  git -C "$K" pull -q --ff-only || die "Mise à jour impossible : KODEND a été modifié sur cette machine."
+  KODEND_ONLY_FILES=1 bash "$K/install.sh" >/dev/null
+  say "KODEND $("$K/bin/kodend" version)"
+}
+
+case "${1:-}" in
+  new) shift; cmd_new "$@" ;;
+  add) shift; cmd_add "$@" ;;
+  save) cmd_save ;;
+  restore) cmd_restore ;;
+  vault) shift; cmd_vault "$@" ;;
+  doctor) cmd_doctor ;;
+  projects) cmd_projects ;;
+  update) cmd_update ;;
+  version | --version | -v) echo "$VERSION" ;;
+  "" | help | --help | -h) if [ -t 1 ]; then printf '\n  ⎈ \033[1mKOD\033[38;2;0;124;254mEND\033[0m  Ton code. Ton cap. Aucun maître à bord.\n\n'; else echo KODEND; fi
+  cat <<'H'
+  Construire
+    kodend new "Nom"     créer un projet à partir du site de départ
+    kodend add dossier   retenir un projet qui existe déjà
+
+  Garder
+    kodend save          sauvegarder compétences, règles et brain, en privé
+    kodend vault save    enfermer les clés des projets sous mot de passe
+    kodend doctor        voir ce qui n'est pas à l'abri
+
+  Repartir
+    kodend restore       tout remettre sur une nouvelle machine
+    kodend vault open    remettre les clés
+    kodend projects      télécharger les projets
+
+    kodend update        prendre la dernière version de KODEND
+H
+  ;;
+  *) die "Commande inconnue : $1. Tape « kodend » pour voir la liste." ;;
+esac

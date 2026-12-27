@@ -1,0 +1,13 @@
+{
+  "name": "kodend",
+  "version": "0.1.0",
+  "description": "AI software factory for Claude Code: a starter site, two skills, and one command to back up and restore your whole set-up.",
+  "bin": { "kodend": "bin/npm.cjs" },
+  "files": ["bin/npm.cjs", "install.sh"],
+  "engines": { "node": ">=18" },
+  "os": ["linux", "darwin"],
+  "repository": { "type": "git", "url": "git+https://github.com/herbyrichardsincorporation-cmd/kodend.git" },
+  "homepage": "https://github.com/herbyrichardsincorporation-cmd/kodend#readme",
+  "keywords": ["claude-code", "skills", "boilerplate", "starter", "ai"],
+  "license": "UNLICENSED"
+}

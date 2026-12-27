@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.output/
+.wrangler/
+.tanstack/
+.vinxi/
+.env
+.env.*
+.dev.vars
+*.local
+.DS_Store
+
+# Review captures (contain development stand-in photos)
+.impeccable/review/
+.cloudflare/
+.impeccable/hook.cache.json
