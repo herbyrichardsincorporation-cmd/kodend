@@ -1,6 +1,6 @@
 {
   "name": "kodend",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "AI software factory for Claude Code: a starter site, two skills, and one command to back up and restore your whole set-up.",
   "bin": { "kodend": "bin/npm.cjs" },
   "files": ["bin/npm.cjs", "install.sh"],

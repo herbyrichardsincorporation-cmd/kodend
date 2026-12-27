@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # KODEND: a software factory for Claude Code. Run "kodend" alone for the list of commands.
 set -euo pipefail
-VERSION="0.1.0"
+VERSION="0.2.0"
 K="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 BOX="${KODEND_BOX:-$HOME/coffre}"      # private: skills, rules, project list, locked keys
 BRAIN="${KODEND_BRAIN:-$HOME/brain}"   # private and optional: notes on every project
@@ -54,6 +54,36 @@ cmd_add() {
   echo "✓ $repo ajouté. Lance « kodend save » pour le retenir."
 }
 
+# Skills by other authors, kept in vendor/ under their own licences.
+vendor() { local d; for d in "$K"/vendor/*/"$1"/SKILL.md; do [ -f "$d" ] && dirname "$d"; done; true; }
+take() {
+  local from="$1" name; name="$(basename "$1")"
+  mkdir -p "$HOME/.agents/skills" "$HOME/.claude/skills"
+  [ -e "$HOME/.agents/skills/$name" ] || [ -e "$HOME/.claude/skills/$name" ] || cp -a "$from" "$HOME/.agents/skills/$name"
+  [ -e "$HOME/.claude/skills/$name" ] || ln -s "$HOME/.agents/skills/$name" "$HOME/.claude/skills/$name"
+}
+cmd_skills() {
+  local pack author d n=0 want="${2:-}"
+  if [ "${1:-}" != add ]; then
+    for pack in $(grep -v '^#' "$K/vendor/packs.txt" | awk '{print $1}' | sort -u); do
+      say "$pack"
+      while read -r _ author; do for d in "$K/vendor/$author"/*/; do
+        d="$(basename "$d")"; [ -e "$HOME/.claude/skills/$d" ] && echo "  ✓ $d ($author)" || echo "  · $d ($author)"
+      done; done < <(grep "^$pack " "$K/vendor/packs.txt")
+    done
+    printf '\n✓ installée. Pour en ajouter : kodend skills add design | video | docs | all | un-nom\n'; return
+  fi
+  [ -n "$want" ] || die "Usage : kodend skills add design | video | docs | all | un-nom"
+  while read -r pack author; do
+    for d in "$K/vendor/$author"/*/; do
+      d="${d%/}"
+      if [ "$want" = all ] || [ "$want" = "$pack" ] || [ "$want" = "$(basename "$d")" ]; then take "$d"; n=$((n + 1)); fi
+    done
+  done < <(grep -v '^#' "$K/vendor/packs.txt")
+  [ "$n" -gt 0 ] || die "Rien de ce nom. Tape « kodend skills » pour voir la liste."
+  echo "✓ $n en place. Relance claude pour les voir."
+}
+
 cmd_save() {
   say "Sauvegarde"
   if [ ! -d "$BOX/.git" ]; then
@@ -63,15 +93,19 @@ cmd_save() {
     printf '.DS_Store\nnode_modules/\n.env\n.env.*\n.dev.vars\n.runtime/\n' > "$BOX/.gitignore"
   fi
   # Real copies of the skills. "synced" comes back by itself with the Claude account, KODEND's own with KODEND.
-  local tmp; tmp="$(mktemp -d)"
+  local tmp public="" same; tmp="$(mktemp -d)"
   for d in "$HOME/.agents/skills" "$HOME/.claude/skills"; do
     [ -d "$d" ] || continue
     for s in "$d"/*/; do
       s="${s%/}"; local n; n="$(basename "$s")"
       [ "$n" != synced ] && [ ! -d "$K/skills/$n" ] && [ -f "$s/SKILL.md" ] && [ ! -e "$tmp/$n" ] || continue
+      # Unchanged copy of a skill KODEND already carries: its name is enough.
+      same="$(vendor "$n" | head -1)"
+      if [ -n "$same" ] && diff -rq -x node_modules -x .git -x .runtime -x __pycache__ "$s" "$same" >/dev/null 2>&1; then public+="$n"$'\n'; continue; fi
       cp -aL "$s" "$tmp/$n"
     done
   done
+  if [ -n "$public" ]; then printf '%s' "$public" | sort -u > "$BOX/skills.txt"; fi
   if [ -n "$(ls -A "$tmp")" ]; then
     find "$tmp" \( -name node_modules -o -name .git -o -name .runtime -o -name __pycache__ \) -prune -exec rm -rf {} +
     rm -rf "$BOX/skills"; mv "$tmp" "$BOX/skills"; chmod 755 "$BOX/skills"
@@ -123,6 +157,9 @@ cmd_restore() {
     [ -e "$HOME/.agents/skills/$name" ] || { cp -a "${s%/}" "$HOME/.agents/skills/$name"; n=$((n + 1)); }
     [ -e "$HOME/.claude/skills/$name" ] || ln -s "$HOME/.agents/skills/$name" "$HOME/.claude/skills/$name"
   done
+  if [ -f "$BOX/skills.txt" ]; then
+    while read -r name; do s="$(vendor "$name" | head -1)"; [ -z "$s" ] || { take "$s"; n=$((n + 1)); }; done < "$BOX/skills.txt"
+  fi
   echo "✓ $n compétences remises"
   for d in agents rules; do
     [ -d "$BOX/claude/$d" ] || continue
@@ -208,6 +245,7 @@ cmd_update() {
 case "${1:-}" in
   new) shift; cmd_new "$@" ;;
   add) shift; cmd_add "$@" ;;
+  skills) shift; cmd_skills "$@" ;;
   save) cmd_save ;;
   restore) cmd_restore ;;
   vault) shift; cmd_vault "$@" ;;
@@ -220,6 +258,7 @@ case "${1:-}" in
   Construire
     kodend new "Nom"     créer un projet à partir du site de départ
     kodend add dossier   retenir un projet qui existe déjà
+    kodend skills        voir et ajouter les compétences des autres auteurs
 
   Garder
     kodend save          sauvegarder compétences, règles et brain, en privé

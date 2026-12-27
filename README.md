@@ -8,7 +8,7 @@ Une usine à logiciels pour [Claude Code](https://claude.com/claude-code) : tu d
 
 Libre marché, propriété, échange volontaire : [le code de KODEND](MANIFESTO.md).
 
-*In English: a software factory for Claude Code. A starter site, two skills, and one command to back up and restore your whole Claude set-up in your own private GitHub repository. The tool speaks French.*
+*In English: a software factory for Claude Code. A starter site, 65 skills, and one command to back up and restore your whole Claude set-up in your own private GitHub repository. The tool speaks French.*
 
 ## Monter à bord
 
@@ -44,6 +44,8 @@ claude                  # puis : /kodend Mon Café
 | `/misyon Mon projet` (dans Claude) | la mission d'un projet, d'une démarche ou d'une méthode |
 | `kodend new "Nom"` | crée un projet à partir du site de départ |
 | `kodend add dossier` | retient un projet qui existe déjà |
+| `kodend skills` | montre les 63 compétences d'autres auteurs, par paquet |
+| `kodend skills add design` | installe un paquet (`design`, `video`, `docs`, `all`) ou une seule compétence |
 | `kodend save` | sauvegarde tes compétences et tes règles dans **ton** dépôt privé `coffre` |
 | `kodend vault save` | enferme les clés de tes projets sous ton mot de passe |
 | `kodend doctor` | montre ce qui n'est pas encore à l'abri |
@@ -64,7 +66,8 @@ Puis `kodend vault open` pour les clés.
 ## Dans la cale
 
 - [`template/`](template) : le site de départ. Comptes, administration, messages, actualités, connexion Google. TanStack Start, React 19, Tailwind v4, Convex, Better Auth, Cloudflare Workers.
-- [`skills/`](skills) : les deux compétences, `kodend` et `misyon`.
+- [`skills/`](skills) : les deux compétences de la maison, `kodend` et `misyon`.
+- [`vendor/`](vendor) : 63 compétences d'autres auteurs, pour le design, la vidéo et la documentation, [avec leur nom et leur licence](vendor/README.md).
 - [`bin/kodend`](bin/kodend) : la commande.
 
 ## Ce qui reste chez toi
@@ -77,4 +80,4 @@ KODEND est jeune et s'améliore projet après projet : voir [le journal de bord]
 
 ## Droits
 
-© 2026 Herby Xavier. Aucune licence n'est encore choisie : pour l'instant, tous droits réservés. La police Commissioner garde [sa licence](template/public/fonts/OFL.txt).
+© 2026 Herby Xavier. Aucune licence n'est encore choisie : pour l'instant, tous droits réservés sur le travail de KODEND. Le dossier `vendor/` appartient à ses auteurs, sous [leurs licences](vendor/README.md). La police Commissioner garde [sa licence](template/public/fonts/OFL.txt).
